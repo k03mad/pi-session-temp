@@ -16,17 +16,8 @@ Pass absolute paths to read, write and edit, not environment variables.`;
 
 const DEFAULTS = {directory: path.join(homedir(), '.pi', 'temp'), prompt: true};
 
-interface Settings {
-  directory: string;
-  prompt: boolean;
-}
-
 const expandDirectory = (directory: string): string => {
-  if (directory === '~') {
-    return homedir();
-  }
-
-  if (directory.startsWith('~/') || directory.startsWith(`~${path.sep}`)) {
+  if (directory === '~' || directory.startsWith('~/') || directory.startsWith(`~${path.sep}`)) {
     return path.join(homedir(), directory.slice(2));
   }
 
@@ -37,7 +28,7 @@ const expandDirectory = (directory: string): string => {
   return directory;
 };
 
-const readSettings = async (ctx: ExtensionContext): Promise<Settings> => {
+const readSettings = async (ctx: ExtensionContext): Promise<typeof DEFAULTS> => {
   try {
     const raw = await readFile(path.join(getAgentDir(), 'ext-config.json'), 'utf8');
     const config = JSON.parse(raw);

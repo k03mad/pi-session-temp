@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.2]
+
+### Changed
+
+- Simplified settings handling and `~` expansion in temporary directory paths.
+
 ## [0.1.1]
 
 ### Changed
