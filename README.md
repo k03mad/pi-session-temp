@@ -1,11 +1,15 @@
 <p align="center">
-  <a href="https://github.com/k03mad/pi-cmd-btw">btw</a> · <a href="https://github.com/k03mad/pi-cmd-context">context</a>
-  │ <a href="https://github.com/k03mad/pi-tool-background">background</a> · <a href="https://github.com/k03mad/pi-tool-recall">recall</a> · <a href="https://github.com/k03mad/pi-tool-todo">todo</a> · <a href="https://github.com/k03mad/pi-tool-web">web</a>
-  │ <a href="https://github.com/k03mad/pi-ui-bell">bell</a> · <a href="https://github.com/k03mad/pi-ui-clean-copy">copy</a> · <a href="https://github.com/k03mad/pi-ui-edit">edit</a> · <a href="https://github.com/k03mad/pi-ui-footer">footer</a> · <a href="https://github.com/k03mad/pi-ui-timer">timer</a>
-  │ <a href="https://github.com/k03mad/pi-session-name">name</a> · <strong><code>temp</code></strong>
-  │ <a href="https://github.com/k03mad/pi-openai-fast">fast</a>
-  │ <a href="https://github.com/k03mad/pi-config-backup">backup</a>
-  │ <a href="https://github.com/k03mad/pi-prompt-code-audit">audit</a> · <a href="https://github.com/k03mad/pi-prompt-codex-image">image</a>
+  <a href="https://github.com/k03mad/pi-cmd-btw">btw</a>
+  <a href="https://github.com/k03mad/pi-cmd-context">context</a>&thinsp;│&thinsp;<a href="https://github.com/k03mad/pi-tool-background">background</a>
+  <a href="https://github.com/k03mad/pi-tool-recall">recall</a>
+  <a href="https://github.com/k03mad/pi-tool-todo">todo</a>
+  <a href="https://github.com/k03mad/pi-tool-web">web</a>&thinsp;│&thinsp;<a href="https://github.com/k03mad/pi-ui-bell">bell</a>
+  <a href="https://github.com/k03mad/pi-ui-clean-copy">copy</a>
+  <a href="https://github.com/k03mad/pi-ui-edit">edit</a>
+  <a href="https://github.com/k03mad/pi-ui-footer">footer</a>
+  <a href="https://github.com/k03mad/pi-ui-timer">timer</a>&thinsp;│&thinsp;<a href="https://github.com/k03mad/pi-session-name">name</a>
+  <strong><code>temp</code></strong>&thinsp;│&thinsp;<a href="https://github.com/k03mad/pi-openai-fast">fast</a>&thinsp;│&thinsp;<a href="https://github.com/k03mad/pi-config-backup">backup</a>&thinsp;│&thinsp;<a href="https://github.com/k03mad/pi-prompt-code-audit">audit</a>
+  <a href="https://github.com/k03mad/pi-prompt-codex-image">image</a>
 </p>
 
 # Pi Session Temp
@@ -36,7 +40,7 @@ For example, run this in Pi:
 
 ## Configuration
 
-No configuration is required. To override these defaults, add a section to `~/.pi/agent/ext-config.json` and run `/reload`:
+To override the defaults, add this section to `~/.pi/agent/ext-config.json`:
 
 ```json
 {
@@ -47,14 +51,5 @@ No configuration is required. To override these defaults, add a section to `~/.p
 }
 ```
 
-`directory` accepts an absolute path or a path starting with `~/`. It defaults to `~/.pi/temp`.
-
-`prompt` adds the following instructions to Pi’s system prompt by default. Set it to `false` to keep the environment variable without the instructions.
-
-```md
-# Temp
-
-Store temp files in $PI_SESSION_TEMP/tasks/<task>/ unless instructed otherwise.
-Use 1–3 snake_case words for <task>. Create the directory only when needed.
-Pass absolute paths to read, write and edit, not environment variables.
-```
+- `directory` accepts an absolute path or a path starting with `~/`.
+- `prompt` tells Pi to store temporary files in `$PI_SESSION_TEMP/tasks/<task>/`. Set it to `false` to keep the environment variable without adding instructions to the system prompt.
