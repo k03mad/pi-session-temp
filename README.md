@@ -25,7 +25,8 @@ Inside Pi, run `!echo "$PI_SESSION_TEMP"`. The variable is set in Pi and inherit
 
 - Saved sessions use `~/.pi/temp/<session-file-name>/` without the `.jsonl` extension. Resuming the same file reuses that path.
 - Sessions without a file use the session ID instead. A new session gets a new path.
-- The extension sets the variable without creating or deleting directories. Create a directory when you need it and remove it when you are done.
+- Pi sets the path without creating the temporary directory. Create it when needed.
+- `/temp` shows storage usage and cleanup settings.
 
 For example, run this in Pi:
 
@@ -41,10 +42,30 @@ To override the defaults, add this section to `~/.pi/agent/ext-config.json`:
 {
   "session-temp": {
     "directory": "~/.pi/temp",
-    "prompt": true
+    "prompt": true,
+    "cleanup": {
+      "enabled": false,
+      "includeSessions": false,
+      "maxAge": "21d",
+      "maxSize": "16GB"
+    }
   }
 }
 ```
 
 - `directory` accepts an absolute path or a path starting with `~/`.
 - `prompt` tells Pi to store temporary files in `$PI_SESSION_TEMP/tasks/<task>/`. Set it to `false` to keep the environment variable without adding instructions to the system prompt.
+
+## Cleanup
+
+![The /temp command showing storage usage, the shared limit and space eligible for cleanup](./cleanup.png)
+
+Cleanup is disabled by default. Run `/temp` to see how much space you could reclaim. Reload all running Pi instances before setting `cleanup.enabled` to `true`.
+
+Cleanup runs on session start and skips active sessions.
+
+- `maxAge` sets how long to keep inactive sessions (`12h`, `21d`).
+- `maxSize` limits total storage (`500MB`, `16GB`). Cleanup removes the least recently used sessions first.
+- Set either limit to `null` to disable it.
+
+By default, cleanup only removes temporary directories. **`includeSessions: true` also permanently deletes conversation history.** In that case, each session’s temporary directory and history count toward the same limit and are removed together.
