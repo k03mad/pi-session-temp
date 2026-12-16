@@ -11,7 +11,7 @@
 
 Give each [Pi](https://pi.dev) session its own path for temporary files. Shell commands and extensions can use `$PI_SESSION_TEMP` without leaving scratch files in your project.
 
-![Two Pi sessions showing different paths for the same echo "$PI_SESSION_TEMP" command](./screenshot.png)
+![Two Pi sessions showing different paths for the same echo "$PI_SESSION_TEMP" command](./screenshot.svg)
 
 ## Install
 
@@ -58,7 +58,7 @@ To override the defaults, add this section to `~/.pi/agent/ext-config.json`:
 
 ## Cleanup
 
-![The /temp command showing storage usage and limits with cleanup enabled](./cleanup.png)
+![The /temp command showing storage usage and limits with cleanup enabled](./cleanup.svg)
 
 Cleanup is disabled by default. Reload all running Pi instances before setting `cleanup.enabled` to `true`.
 

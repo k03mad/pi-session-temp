@@ -1,6 +1,6 @@
 {
   "name": "@k03mad/pi-session-temp",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Give each Pi session a stable directory for temporary files via PI_SESSION_TEMP",
   "keywords": [
     "pi-extension",
@@ -49,6 +49,6 @@
     "extensions": [
       "./index.ts"
     ],
-    "image": "https://raw.githubusercontent.com/k03mad/pi-session-temp/master/screenshot.png"
+    "image": "https://raw.githubusercontent.com/k03mad/pi-session-temp/master/screenshot.svg"
   }
 }
