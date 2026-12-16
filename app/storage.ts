@@ -1,9 +1,37 @@
-import type {Stats} from 'node:fs';
-import {lstat, open, readFile, realpath} from 'node:fs/promises';
+import type {Dirent, Stats} from 'node:fs';
+import {lstat, open, readdir, realpath} from 'node:fs/promises';
 import path from 'node:path';
 
-import {activeNames, entries, stat} from './activity.ts';
-import {defaultDirectory, type Settings} from './config.ts';
+import type {Settings} from './config.ts';
+
+export const isCode = (err: unknown, code: string): boolean =>
+  err instanceof Error && 'code' in err && err.code === code;
+
+const stat = async (file: string): Promise<Stats | undefined> => {
+  try {
+    return await lstat(file);
+  } catch (err) {
+    if (!isCode(err, 'ENOENT')) {
+      throw err;
+    }
+
+    return undefined;
+  }
+};
+
+const entries = async (dir: string): Promise<Dirent[]> => {
+  const info = await stat(dir);
+
+  if (!info) {
+    return [];
+  }
+
+  if (!info.isDirectory()) {
+    throw new Error('Expected a directory, not a file or symlink');
+  }
+
+  return readdir(dir, {withFileTypes: true});
+};
 
 export const sessionName =
   /^(?:\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z_)?[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/u;
@@ -11,7 +39,6 @@ export const sessionName =
 export interface Storage extends Settings {
   name: string;
   sessions: string;
-  state: string;
 }
 
 interface Item {
@@ -25,7 +52,7 @@ export interface Session {
   name: string;
   temp?: Item;
   history?: Item;
-  used: number;
+  opened: number;
   protected: boolean;
 }
 
@@ -79,7 +106,7 @@ const measure = async (dir: string, info: Stats, signal?: AbortSignal): Promise<
   return result;
 };
 
-const validHeader = async (file: string, name: string): Promise<boolean> => {
+const openedAt = async (file: string, name: string): Promise<number | undefined> => {
   const handle = await open(file, 'r');
 
   try {
@@ -87,30 +114,32 @@ const validHeader = async (file: string, name: string): Promise<boolean> => {
     const line = buffer.toString('utf8', 0, bytesRead).split('\n', 1)[0];
 
     if (!line) {
-      return false;
+      return;
     }
 
     const header = JSON.parse(line);
 
-    return (
+    if (
       header?.type === 'session' &&
       typeof header.cwd === 'string' &&
       path.isAbsolute(header.cwd) &&
       `--${header.cwd.replace(/^[/\\]/u, '').replaceAll(/[/\\:]/gu, '-')}--` ===
         path.basename(path.dirname(file)) &&
       typeof header.timestamp === 'string' &&
-      Number.isFinite(Date.parse(header.timestamp)) &&
       `${header.timestamp.replaceAll(/[:.]/gu, '-')}_${header.id}` === name
-    );
-  } catch (err) {
-    if (err instanceof SyntaxError) {
-      return false;
+    ) {
+      const opened = Date.parse(header.timestamp);
+      return Number.isFinite(opened) ? opened : undefined;
     }
-
-    throw err;
+  } catch (err) {
+    if (!(err instanceof SyntaxError)) {
+      throw err;
+    }
   } finally {
     await handle.close();
   }
+
+  return undefined;
 };
 
 const history = async (
@@ -135,23 +164,24 @@ const history = async (
 
       const file = path.join(directory, entry.name);
       const info = await stat(file);
-      const session = groups.get(name);
 
-      if (session || !info?.isFile() || info.nlink !== 1 || !(await validHeader(file, name))) {
-        groups.set(name, {name, used: 0, protected: true});
+      const opened =
+        !groups.has(name) && info?.isFile() && info.nlink === 1
+          ? await openedAt(file, name)
+          : undefined;
+
+      if (!info || opened === undefined) {
+        groups.set(name, {name, opened: 0, protected: true});
         continue;
       }
 
-      groups.set(name, {name, used: info.mtimeMs, protected: false, history: item(file, info)});
+      groups.set(name, {name, opened, protected: false, history: item(file, info)});
     }
   }
 };
 
-export const usedFile = (storage: Storage, name: string): string =>
-  path.join(storage.state, `${name}.used`);
-
-export const checkRoots = async ({directory, sessions, state}: Storage): Promise<void> => {
-  for (const root of [directory, sessions, state]) {
+export const checkRoots = async ({directory, sessions}: Storage): Promise<void> => {
+  for (const root of [directory, sessions]) {
     const info = await stat(root);
 
     if (info && (!info.isDirectory() || path.relative(root, await realpath(root)) !== '')) {
@@ -159,15 +189,13 @@ export const checkRoots = async ({directory, sessions, state}: Storage): Promise
     }
   }
 
-  for (const root of [sessions, state]) {
-    if (
-      directory === path.parse(directory).root ||
-      directory === root ||
-      directory.startsWith(root + path.sep) ||
-      root.startsWith(directory + path.sep)
-    ) {
-      throw new Error('Overlapping storage paths');
-    }
+  if (
+    directory === path.parse(directory).root ||
+    directory === sessions ||
+    directory.startsWith(sessions + path.sep) ||
+    sessions.startsWith(directory + path.sep)
+  ) {
+    throw new Error('Overlapping storage paths');
   }
 };
 
@@ -175,39 +203,23 @@ export const scan = async (storage: Storage, signal?: AbortSignal): Promise<Sess
   await checkRoots(storage);
   const groups = new Map<string, Session>();
   await history(storage.sessions, groups, signal);
-  const active = await activeNames(storage.state);
-  active.add(storage.name);
 
   for (const {name} of await entries(storage.directory)) {
-    if (!sessionName.test(name) && name !== storage.name) {
+    const session = groups.get(name) ?? {name, opened: 0, protected: true};
+
+    if (!session.history && name !== storage.name) {
       continue;
     }
 
-    const session = groups.get(name) ?? {name, used: 0, protected: false};
     const dir = path.join(storage.directory, name);
     const info = await stat(dir);
-    const marker = usedFile(storage, name);
-    const recorded = await stat(marker);
 
-    const known =
-      active.has(name) ||
-      (session.history && storage.directory === defaultDirectory) ||
-      (recorded?.isFile() && recorded.size < 8192 && (await readFile(marker, 'utf8')) === dir);
-
-    if (!known || !info?.isDirectory()) {
+    if (info?.isDirectory()) {
+      session.temp = await measure(dir, info, signal);
+      groups.set(name, session);
+    } else {
       session.protected = true;
-      continue;
     }
-
-    session.temp = await measure(dir, info, signal);
-    session.used = Math.max(session.used, session.temp.modified);
-    groups.set(name, session);
-  }
-
-  for (const session of groups.values()) {
-    const marker = await stat(usedFile(storage, session.name));
-    session.used = Math.max(session.used, marker?.ctimeMs ?? 0);
-    session.protected ||= active.has(session.name) || Boolean(marker && !marker.isFile());
   }
 
   return [...groups.values()];
@@ -215,7 +227,7 @@ export const scan = async (storage: Storage, signal?: AbortSignal): Promise<Sess
 
 export const unchanged = async (
   storage: Storage,
-  session: Session,
+  session: Pick<Session, 'name' | 'temp' | 'history'>,
   signal: AbortSignal,
 ): Promise<boolean> => {
   const {temp, history: file, name} = session;
@@ -245,7 +257,5 @@ export const unchanged = async (
     }
   }
 
-  const active = await activeNames(storage.state);
-  const marker = await stat(usedFile(storage, name));
-  return !active.has(name) && (!marker || (marker.isFile() && marker.ctimeMs <= session.used));
+  return true;
 };

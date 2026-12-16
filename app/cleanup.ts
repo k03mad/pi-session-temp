@@ -1,9 +1,6 @@
-import {randomUUID} from 'node:crypto';
-import {rename, rm, unlink} from 'node:fs/promises';
-import path from 'node:path';
+import {rm, unlink} from 'node:fs/promises';
 
-import {lock, stat} from './activity.ts';
-import {checkRoots, scan, type Session, type Storage, unchanged, usedFile} from './storage.ts';
+import {checkRoots, scan, type Session, type Storage, unchanged} from './storage.ts';
 
 interface Totals {
   bytes: number;
@@ -32,13 +29,13 @@ export const inspect = async (storage: Storage, signal?: AbortSignal): Promise<R
   let eligible = 0;
 
   for (const session of sessions.toSorted(
-    (a, b) => a.used - b.used || a.name.localeCompare(b.name),
+    (a, b) => a.opened - b.opened || a.name.localeCompare(b.name),
   )) {
-    if (session.protected || (!session.temp && !(includeSessions && session.history))) {
+    if (session.name === storage.name || session.protected || (!session.temp && !includeSessions)) {
       continue;
     }
 
-    const expired = age !== null && now - session.used > age;
+    const expired = age !== null && now - session.opened > age;
     const overBudget = size !== null && total - eligible > size;
 
     if (!expired && !overBudget) {
@@ -64,23 +61,10 @@ const remove = async (
     return;
   }
 
-  const {temp, history, name} = session;
+  const {temp, history} = session;
 
   if (temp) {
-    // Detach first so a new session cannot write into a tree being removed.
-    const detached = path.join(storage.directory, `.cleanup-${randomUUID()}`);
-    await rename(temp.file, detached);
-
-    try {
-      await rm(detached, {recursive: true});
-    } catch (err) {
-      if (!(await stat(temp.file))) {
-        await rename(detached, temp.file);
-      }
-
-      throw err;
-    }
-
+    await rm(temp.file, {recursive: true});
     totals.bytes += temp.size;
     totals.directories++;
   }
@@ -89,9 +73,7 @@ const remove = async (
     if (temp) {
       await checkRoots(storage);
 
-      if (
-        !(await unchanged(storage, {name, history, protected: false, used: session.used}, signal))
-      ) {
+      if (!(await unchanged(storage, {name: session.name, history}, signal))) {
         return;
       }
     }
@@ -104,13 +86,6 @@ const remove = async (
     totals.bytes += history.size;
     totals.files++;
   }
-
-  const marker = usedFile(storage, name);
-  const info = await stat(marker);
-
-  if (info?.isFile() && info.ctimeMs <= session.used) {
-    await unlink(marker);
-  }
 };
 
 export const cleanup = async (
@@ -119,12 +94,6 @@ export const cleanup = async (
   notify: (result: Totals) => void,
 ): Promise<void> => {
   if (!storage.enabled || (storage.age === null && storage.size === null)) {
-    return;
-  }
-
-  const release = await lock(storage.state);
-
-  if (!release) {
     return;
   }
 
@@ -141,8 +110,6 @@ export const cleanup = async (
       await remove(storage, session, totals, signal);
     }
   } finally {
-    await release();
-
     if (totals.directories + totals.files > 0) {
       notify(totals);
     }

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0]
+
+### Changed
+
+- Cleanup now uses the session creation date, not the last activity. Resuming a session or adding messages no longer resets its age.
+- Only the current session is exempt. Cleanup can remove sessions open in other Pi instances, including their history when `includeSessions` is enabled.
+- Removed activity markers and lock directories. Cleanup only considers saved Pi sessions and their matching temporary directories.
+
 ## [0.2.2]
 
 ### Changed

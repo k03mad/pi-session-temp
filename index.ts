@@ -6,11 +6,10 @@ import {
   getAgentDir,
 } from '@earendil-works/pi-coding-agent';
 
-import {isCode, type Release, watch} from './app/activity.ts';
 import {cleanup, inspect} from './app/cleanup.ts';
 import {defaults, readSettings} from './app/config.ts';
 import {count, formatBytes, formatReport} from './app/format.ts';
-import {sessionName, type Storage} from './app/storage.ts';
+import {isCode, sessionName, type Storage} from './app/storage.ts';
 
 const PROMPT = `# Temp
 
@@ -44,7 +43,6 @@ export default function sessionTemp(pi: ExtensionAPI): void {
   let previous: string | undefined;
   let current: string | undefined;
   let storage: Storage | undefined;
-  let release: Release | undefined;
   let controller: AbortController | undefined;
   let pending: Promise<void> | undefined;
 
@@ -63,14 +61,7 @@ export default function sessionTemp(pi: ExtensionAPI): void {
     storage = undefined;
     await pending;
     pending = undefined;
-    const close = release;
-    release = undefined;
-
-    try {
-      await close?.();
-    } catch {
-      // A stale marker is ignored once its owner exits.
-    }
+    controller = undefined;
   };
 
   pi.on('session_start', async (_event, ctx) => {
@@ -101,26 +92,16 @@ export default function sessionTemp(pi: ExtensionAPI): void {
       ...settings,
       name,
       sessions: path.join(agent, 'sessions'),
-      state: path.join(agent, 'session-temp'),
     };
 
     previous = process.env['PI_SESSION_TEMP'];
     current = path.join(settings.directory, name);
     process.env['PI_SESSION_TEMP'] = current;
 
-    if (!sessionName.test(name)) {
-      return;
+    if (storage.enabled && sessionName.test(name)) {
+      controller = new AbortController();
+      pending = runCleanup(storage, controller.signal, ctx);
     }
-
-    try {
-      release = await watch(storage.state, name, current, file);
-    } catch {
-      ctx.ui.notify('session-temp: Cannot track active sessions. Skipping cleanup.', 'warning');
-      return;
-    }
-
-    controller = new AbortController();
-    pending = runCleanup(storage, controller.signal, ctx);
   });
 
   pi.registerCommand('temp', {
