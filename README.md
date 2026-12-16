@@ -26,7 +26,7 @@ Inside Pi, run `!echo "$PI_SESSION_TEMP"`. The variable is set in Pi and inherit
 - Saved sessions use `~/.pi/temp/<session-file-name>/` without the `.jsonl` extension. Resuming the same file reuses that path.
 - Sessions without a file use the session ID instead. A new session gets a new path.
 - Pi sets the path without creating the temporary directory. Create it when needed.
-- `/temp` shows storage usage and cleanup settings.
+- `/temp` shows storage usage. Cleanup limits and estimates appear only when cleanup is enabled.
 
 For example, run this in Pi:
 
@@ -58,9 +58,9 @@ To override the defaults, add this section to `~/.pi/agent/ext-config.json`:
 
 ## Cleanup
 
-![The /temp command showing storage usage, the shared limit and space eligible for cleanup](./cleanup.png)
+![The /temp command showing storage usage and limits with cleanup enabled](./cleanup.png)
 
-Cleanup is disabled by default. Run `/temp` to see how much space you could reclaim. Reload all running Pi instances before setting `cleanup.enabled` to `true`.
+Cleanup is disabled by default. Reload all running Pi instances before setting `cleanup.enabled` to `true`.
 
 Cleanup runs on session start and skips active sessions.
 

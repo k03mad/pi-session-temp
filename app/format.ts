@@ -54,7 +54,8 @@ export const formatReport = (
   const lines: string[] = [];
 
   const row = (label: string, text: string, detail?: string): void => {
-    const left = fg('muted', label.padEnd(indent)) + text;
+    const heading = label === 'Storage' || label === 'Cleanup';
+    const left = fg(heading ? 'text' : 'muted', label.padEnd(indent)) + text;
     const right = detail ? fg('dim', ' · ') + detail : '';
 
     if (detail && stripVTControlCharacters(left + right).length > width) {
@@ -64,22 +65,35 @@ export const formatReport = (
     }
   };
 
-  if (!includeSessions || size === null) {
-    row('Storage', value(temp + history));
+  row('Storage', value(temp + history));
+  row('Temp', value(temp), fg('muted', count(dirs, 'directory', 'directories')));
+  row('History', value(history), fg('muted', count(files, 'file')));
+
+  row(
+    'Current',
+    value(current?.temp?.size ?? 0) + fg('muted', ' temp'),
+    value(current?.history?.size ?? 0) + fg('muted', ' history'),
+  );
+
+  lines.push('');
+
+  if (!enabled) {
+    row('Cleanup', fg('muted', 'off'));
+    return lines.join('\n');
   }
 
+  row('Cleanup', fg('success', 'on'));
+  row('Scope', fg('muted', includeSessions ? 'temp + history' : 'temp only'));
+  row('Max age', fg('accent', duration(age)));
+
   if (size === null) {
-    row('Budget', fg('muted', 'unlimited'));
+    row('Max size', fg('muted', 'unlimited'));
   } else {
     const ratio = total / size;
     const color = usageColor(ratio);
     const usage = value(total) + fg('dim', ' / ') + fg('text', formatBytes(size));
 
-    row(
-      includeSessions ? 'Storage' : 'Temp limit',
-      usage,
-      fg(color, `${Number((100 * ratio).toFixed(1))}%`),
-    );
+    row('Max size', usage, fg(color, `${Number((100 * ratio).toFixed(1))}%`));
 
     const length = Math.min(36, width - indent);
 
@@ -92,25 +106,7 @@ export const formatReport = (
     }
   }
 
-  lines.push('');
-  row('Temp', value(temp), fg('muted', count(dirs, 'directory', 'directories')));
-  row('History', value(history), fg('muted', count(files, 'file')));
-
-  row(
-    'Current',
-    value(current?.temp?.size ?? 0) + fg('muted', ' temp'),
-    value(current?.history?.size ?? 0) + fg('muted', ' history'),
-  );
-
-  lines.push('');
-
-  row(
-    'Cleanup',
-    enabled ? fg('success', 'on') : fg('warning', 'off'),
-    fg('muted', includeSessions ? 'temp + history' : 'temp only'),
-  );
-
-  row('Max age', fg('accent', duration(age)));
   row('Eligible', value(eligible), fg('muted', count(candidates.length, 'session')));
+
   return lines.join('\n');
 };

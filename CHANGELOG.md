@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.1]
+
+### Changed
+
+- `/temp` hides limits and estimates when cleanup is off.
+
 ## [0.2.0]
 
 ### Added
