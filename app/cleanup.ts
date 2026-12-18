@@ -1,6 +1,14 @@
 import {rm, unlink} from 'node:fs/promises';
 
-import {checkRoots, scan, scanOrphans, type Session, type Storage, unchanged} from './storage.ts';
+import {
+  checkRoots,
+  removeEmptyProjects,
+  scan,
+  scanOrphans,
+  type Session,
+  type Storage,
+  unchanged,
+} from './storage.ts';
 
 interface Totals {
   bytes: number;
@@ -133,6 +141,10 @@ export const cleanup = async (
       }
 
       await remove(storage, session, totals, signal);
+    }
+
+    if (storage.includeSessions && !signal.aborted) {
+      await removeEmptyProjects(storage, signal);
     }
   } finally {
     if (totals.directories + totals.tempFiles + totals.files > 0) {

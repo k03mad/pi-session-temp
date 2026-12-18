@@ -66,6 +66,6 @@ Cleanup is disabled by default. When enabled, it runs on session start and skips
 - `maxSize` limits total storage (`500MB`, `16GB`). Cleanup removes the least recently modified sessions first.
 - Set either limit to `null` to disable it.
 
-Limits apply to saved sessions’ temp directories. **`includeSessions: true` also counts and permanently deletes their history.**
+Limits apply to saved sessions’ temp directories. **`includeSessions: true` also counts and permanently deletes their history.** When a limit is exceeded, this option also removes empty project folders from `sessions/`.
 
 **Use a dedicated `directory`.** When a limit is exceeded, cleanup also deletes loose files and folders without a matching session, regardless of name.

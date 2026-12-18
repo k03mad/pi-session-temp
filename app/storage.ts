@@ -1,5 +1,5 @@
 import type {Dirent, Stats} from 'node:fs';
-import {lstat, open, readdir, realpath} from 'node:fs/promises';
+import {lstat, open, readdir, realpath, rmdir} from 'node:fs/promises';
 import path from 'node:path';
 
 import type {Settings} from './config.ts';
@@ -141,18 +141,20 @@ const validHeader = async (file: string, name: string): Promise<boolean> => {
   return false;
 };
 
+const projects = async (root: string): Promise<string[]> => {
+  const children = await entries(root);
+
+  return children
+    .filter(entry => entry.isDirectory() && /^--.*--$/u.test(entry.name))
+    .map(entry => path.join(root, entry.name));
+};
+
 const history = async (
   root: string,
   groups: Map<string, Session>,
   signal?: AbortSignal,
 ): Promise<void> => {
-  for (const project of await entries(root)) {
-    if (!project.isDirectory() || !/^--.*--$/u.test(project.name)) {
-      continue;
-    }
-
-    const directory = path.join(root, project.name);
-
+  for (const directory of await projects(root)) {
     for (const entry of await entries(directory)) {
       signal?.throwIfAborted();
       const name = path.basename(entry.name, '.jsonl');
@@ -195,6 +197,22 @@ export const checkRoots = async ({directory, sessions}: Storage): Promise<void> 
     sessions.startsWith(directory + path.sep)
   ) {
     throw new Error('Overlapping storage paths');
+  }
+};
+
+export const removeEmptyProjects = async (storage: Storage, signal: AbortSignal): Promise<void> => {
+  await checkRoots(storage);
+
+  for (const directory of await projects(storage.sessions)) {
+    signal.throwIfAborted();
+
+    try {
+      await rmdir(directory);
+    } catch (err) {
+      if (!isCode(err, 'ENOTEMPTY') && !isCode(err, 'EEXIST') && !isCode(err, 'ENOENT')) {
+        throw err;
+      }
+    }
   }
 };
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.1]
+
+### Fixed
+
+- When a cleanup limit is exceeded, `includeSessions: true` now removes empty project folders from `sessions/`, including those left by earlier cleanups.
+
 ## [0.4.0]
 
 ### Changed
