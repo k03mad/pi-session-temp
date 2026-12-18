@@ -9,13 +9,12 @@ const normalize = (text: string, lines: string[]): string => {
 };
 
 export default [
-  {cols: 62, rows: 16, marker: 'Session 2', steps: [['/new', '\r']], normalize},
+  {rows: 16, marker: 'Session 2', steps: [['/new', '\r']], normalize},
   {
-    cols: 62,
     rows: 19,
     marker: 'Eligible',
     name: 'cleanup',
-    steps: [['Freed 1.25 MB', '\r']],
+    steps: [['1.25 MB', '\r']],
     setup: async ({agent, cwd}: {agent: string; cwd: string}): Promise<string[]> => [
       '--session',
       await stats(agent, cwd),
