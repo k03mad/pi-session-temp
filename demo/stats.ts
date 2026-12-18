@@ -20,7 +20,6 @@ export default async (profile: string, cwd: string): Promise<string> => {
   const settings = {'session-temp': {directory, cleanup}};
   await writeFile(path.join(agent, 'ext-config.json'), JSON.stringify(settings), {flag: 'wx'});
   await mkdir(sessions, {recursive: true});
-  await mkdir(path.join(agent, 'session-temp'));
 
   for (const [index, mb] of [48, 96, 24, 72, 32, 16, 0, 0, 0, 0, 0, 0].entries()) {
     const date = new Date(Date.now() - (index * 3 + 1) * 86_400_000);
@@ -48,7 +47,6 @@ export default async (profile: string, cwd: string): Promise<string> => {
       await mkdir(temp, {recursive: true});
       await writeFile(sample, '');
       await truncate(sample, mb * 1024 ** 2);
-      await writeFile(path.join(agent, 'session-temp', `${name}.used`), temp);
     }
 
     if (!index) {

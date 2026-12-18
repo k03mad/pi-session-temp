@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0]
+
+### Changed
+
+- **Use a dedicated temp directory.** When a cleanup limit is exceeded, Pi now also deletes loose files and folders without a matching session, regardless of name. Cleanup remains off by default.
+- Cleanup uses the session file’s last modification time for both `maxAge` and removal order.
+- Cleanup notifications show which limit triggered removal (`maxAge`, `maxSize` or both) and count loose files separately.
+
 ## [0.3.1]
 
 ### Changed

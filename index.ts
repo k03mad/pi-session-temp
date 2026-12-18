@@ -23,9 +23,11 @@ const runCleanup = async (
   ctx: ExtensionContext,
 ): Promise<void> => {
   try {
-    await cleanup(storage, signal, ({bytes, directories, files}) => {
+    await cleanup(storage, signal, ({bytes, directories, tempFiles, files}, trigger) => {
+      const extra = tempFiles ? `, ${count(tempFiles, 'temp file')}` : '';
+
       ctx.ui.notify(
-        `session-temp: Removed ${count(directories, 'temp directory', 'temp directories')} and ${count(files, 'session file')}. Freed ${formatBytes(bytes)}.`,
+        `[trigger:${trigger}] session-temp: Removed ${count(directories, 'temp directory', 'temp directories')}${extra} and ${count(files, 'session file')}. Freed ${formatBytes(bytes)}.`,
         'info',
       );
     });

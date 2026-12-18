@@ -1,6 +1,6 @@
 {
   "name": "@k03mad/pi-session-temp",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Give each Pi session a stable directory for temporary files via PI_SESSION_TEMP",
   "keywords": [
     "pi-extension",

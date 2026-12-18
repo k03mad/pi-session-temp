@@ -1,14 +1,17 @@
 import {rm, unlink} from 'node:fs/promises';
 
-import {checkRoots, scan, type Session, type Storage, unchanged} from './storage.ts';
+import {checkRoots, scan, scanOrphans, type Session, type Storage, unchanged} from './storage.ts';
 
 interface Totals {
   bytes: number;
   directories: number;
+  tempFiles: number;
   files: number;
 }
 
-const empty = (): Totals => ({bytes: 0, directories: 0, files: 0});
+const empty = (): Totals => ({bytes: 0, directories: 0, tempFiles: 0, files: 0});
+
+const modified = (session: Session): number => session.history?.modified ?? 0;
 
 const bytes = (session: Session, includeSessions: boolean): number =>
   (session.temp?.size ?? 0) + (includeSessions ? (session.history?.size ?? 0) : 0);
@@ -18,6 +21,7 @@ export interface Report {
   candidates: Session[];
   total: number;
   eligible: number;
+  trigger: string;
 }
 
 export const inspect = async (storage: Storage, signal?: AbortSignal): Promise<Report> => {
@@ -25,28 +29,37 @@ export const inspect = async (storage: Storage, signal?: AbortSignal): Promise<R
   const {age, size, includeSessions} = storage;
   const total = sessions.reduce((sum, session) => sum + bytes(session, includeSessions), 0);
   const candidates: Session[] = [];
+  const triggers = new Set<string>();
   const now = Date.now();
   let eligible = 0;
 
   for (const session of sessions.toSorted(
-    (a, b) => a.opened - b.opened || a.name.localeCompare(b.name),
+    (a, b) => modified(a) - modified(b) || a.name.localeCompare(b.name),
   )) {
     if (session.name === storage.name || session.protected || (!session.temp && !includeSessions)) {
       continue;
     }
 
-    const expired = age !== null && now - session.opened > age;
+    const expired = age !== null && now - modified(session) > age;
     const overBudget = size !== null && total - eligible > size;
 
     if (!expired && !overBudget) {
       break;
     }
 
+    if (expired) {
+      triggers.add('maxAge');
+    }
+
     candidates.push(session);
     eligible += bytes(session, includeSessions);
   }
 
-  return {sessions, candidates, total, eligible};
+  if (size !== null && total > size) {
+    triggers.add('maxSize');
+  }
+
+  return {sessions, candidates, total, eligible, trigger: [...triggers].join(',')};
 };
 
 const remove = async (
@@ -64,9 +77,15 @@ const remove = async (
   const {temp, history} = session;
 
   if (temp) {
-    await rm(temp.file, {recursive: true});
+    if (temp.directory) {
+      await rm(temp.file, {recursive: true});
+      totals.directories++;
+    } else {
+      await unlink(temp.file);
+      totals.tempFiles++;
+    }
+
     totals.bytes += temp.size;
-    totals.directories++;
   }
 
   if (history && storage.includeSessions) {
@@ -91,18 +110,24 @@ const remove = async (
 export const cleanup = async (
   storage: Storage,
   signal: AbortSignal,
-  notify: (result: Totals) => void,
+  notify: (result: Totals, trigger: string) => void,
 ): Promise<void> => {
   if (!storage.enabled || (storage.age === null && storage.size === null)) {
+    return;
+  }
+
+  const {sessions, candidates, trigger} = await inspect(storage, signal);
+
+  if (!trigger) {
     return;
   }
 
   const totals = empty();
 
   try {
-    const {candidates} = await inspect(storage, signal);
+    const orphans = await scanOrphans(storage, sessions, signal);
 
-    for (const session of candidates) {
+    for (const session of [...candidates, ...orphans]) {
       if (signal.aborted) {
         break;
       }
@@ -110,8 +135,8 @@ export const cleanup = async (
       await remove(storage, session, totals, signal);
     }
   } finally {
-    if (totals.directories + totals.files > 0) {
-      notify(totals);
+    if (totals.directories + totals.tempFiles + totals.files > 0) {
+      notify(totals, trigger);
     }
   }
 };

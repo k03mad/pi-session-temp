@@ -43,6 +43,7 @@ export interface Storage extends Settings {
 
 interface Item {
   file: string;
+  directory: boolean;
   size: number;
   modified: number;
   identity: string;
@@ -52,12 +53,12 @@ export interface Session {
   name: string;
   temp?: Item;
   history?: Item;
-  opened: number;
   protected: boolean;
 }
 
 const item = (file: string, info: Stats): Item => ({
   file,
+  directory: info.isDirectory(),
   size: info.isDirectory() ? 0 : info.size,
   modified: info.mtimeMs,
   identity: `${info.dev}:${info.ino}:${info.ctimeMs}`,
@@ -106,7 +107,7 @@ const measure = async (dir: string, info: Stats, signal?: AbortSignal): Promise<
   return result;
 };
 
-const openedAt = async (file: string, name: string): Promise<number | undefined> => {
+const validHeader = async (file: string, name: string): Promise<boolean> => {
   const handle = await open(file, 'r');
 
   try {
@@ -114,23 +115,21 @@ const openedAt = async (file: string, name: string): Promise<number | undefined>
     const line = buffer.toString('utf8', 0, bytesRead).split('\n', 1)[0];
 
     if (!line) {
-      return;
+      return false;
     }
 
     const header = JSON.parse(line);
 
-    if (
+    return (
       header?.type === 'session' &&
       typeof header.cwd === 'string' &&
       path.isAbsolute(header.cwd) &&
       `--${header.cwd.replace(/^[/\\]/u, '').replaceAll(/[/\\:]/gu, '-')}--` ===
         path.basename(path.dirname(file)) &&
       typeof header.timestamp === 'string' &&
+      Number.isFinite(Date.parse(header.timestamp)) &&
       `${header.timestamp.replaceAll(/[:.]/gu, '-')}_${header.id}` === name
-    ) {
-      const opened = Date.parse(header.timestamp);
-      return Number.isFinite(opened) ? opened : undefined;
-    }
+    );
   } catch (err) {
     if (!(err instanceof SyntaxError)) {
       throw err;
@@ -139,7 +138,7 @@ const openedAt = async (file: string, name: string): Promise<number | undefined>
     await handle.close();
   }
 
-  return undefined;
+  return false;
 };
 
 const history = async (
@@ -165,17 +164,17 @@ const history = async (
       const file = path.join(directory, entry.name);
       const info = await stat(file);
 
-      const opened =
-        !groups.has(name) && info?.isFile() && info.nlink === 1
-          ? await openedAt(file, name)
-          : undefined;
-
-      if (!info || opened === undefined) {
-        groups.set(name, {name, opened: 0, protected: true});
+      if (
+        groups.has(name) ||
+        !info?.isFile() ||
+        info.nlink !== 1 ||
+        !(await validHeader(file, name))
+      ) {
+        groups.set(name, {name, protected: true});
         continue;
       }
 
-      groups.set(name, {name, opened, protected: false, history: item(file, info)});
+      groups.set(name, {name, protected: false, history: item(file, info)});
     }
   }
 };
@@ -204,8 +203,12 @@ export const scan = async (storage: Storage, signal?: AbortSignal): Promise<Sess
   const groups = new Map<string, Session>();
   await history(storage.sessions, groups, signal);
 
-  for (const {name} of await entries(storage.directory)) {
-    const session = groups.get(name) ?? {name, opened: 0, protected: true};
+  if (!groups.has(storage.name)) {
+    groups.set(storage.name, {name: storage.name, protected: true});
+  }
+
+  for (const session of groups.values()) {
+    const {name} = session;
 
     if (!session.history && name !== storage.name) {
       continue;
@@ -216,13 +219,43 @@ export const scan = async (storage: Storage, signal?: AbortSignal): Promise<Sess
 
     if (info?.isDirectory()) {
       session.temp = await measure(dir, info, signal);
-      groups.set(name, session);
-    } else {
+    } else if (info) {
       session.protected = true;
     }
   }
 
   return [...groups.values()];
+};
+
+export const scanOrphans = async (
+  storage: Storage,
+  sessions: Session[],
+  signal: AbortSignal,
+): Promise<Session[]> => {
+  await checkRoots(storage);
+  const known = new Set(sessions.map(session => session.name));
+  const orphans: Session[] = [];
+  const root = await stat(storage.directory);
+
+  for (const {name} of await entries(storage.directory)) {
+    signal.throwIfAborted();
+
+    if (known.has(name)) {
+      continue;
+    }
+
+    const file = path.join(storage.directory, name);
+    const info = await stat(file);
+
+    if (!info || info.dev !== root?.dev || (!info.isFile() && !info.isDirectory())) {
+      continue;
+    }
+
+    const temp = info.isDirectory() ? await measure(file, info, signal) : item(file, info);
+    orphans.push({name, temp, protected: false});
+  }
+
+  return orphans;
 };
 
 export const unchanged = async (
@@ -234,8 +267,8 @@ export const unchanged = async (
   const dir = path.join(storage.directory, name);
   const info = await stat(dir);
 
-  if (temp && info?.isDirectory()) {
-    const latest = await measure(dir, info, signal);
+  if (temp && info && (temp.directory ? info.isDirectory() : info.isFile())) {
+    const latest = temp.directory ? await measure(dir, info, signal) : item(dir, info);
 
     if (
       latest.identity !== temp.identity ||
@@ -246,6 +279,22 @@ export const unchanged = async (
     }
   } else if (info || temp) {
     return false;
+  }
+
+  if (!file && temp?.directory) {
+    // a session may have appeared since the initial scan
+    const filename = `${name}.jsonl`;
+
+    for (const project of await entries(storage.sessions)) {
+      signal.throwIfAborted();
+
+      if (
+        project.name === filename ||
+        (project.isDirectory() && (await stat(path.join(storage.sessions, project.name, filename))))
+      ) {
+        return false;
+      }
+    }
   }
 
   if (file) {

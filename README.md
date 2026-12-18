@@ -62,8 +62,10 @@ To override the defaults, add this section to `~/.pi/agent/ext-config.json`:
 
 Cleanup is disabled by default. When enabled, it runs on session start and skips only the current session. Sessions open in other Pi instances can be removed. The extension creates no tracking files or directories.
 
-- `maxAge` measures time since the session was created (`12h`, `21d`). Resuming a session or adding messages does not reset its age.
-- `maxSize` limits total storage (`500MB`, `16GB`). Cleanup removes the oldest sessions first.
+- `maxAge` measures time since the session file was last modified (`12h`, `21d`).
+- `maxSize` limits total storage (`500MB`, `16GB`). Cleanup removes the least recently modified sessions first.
 - Set either limit to `null` to disable it.
 
-Cleanup only considers saved Pi sessions in `~/.pi/agent/sessions/` and their matching temporary directories. By default, it only removes the temporary directories. **`includeSessions: true` also permanently deletes conversation history.** In that case, each session’s temporary directory and history count toward the same limit and are removed together.
+Limits apply to saved sessions’ temp directories. **`includeSessions: true` also counts and permanently deletes their history.**
+
+**Use a dedicated `directory`.** When a limit is exceeded, cleanup also deletes loose files and folders without a matching session, regardless of name.
