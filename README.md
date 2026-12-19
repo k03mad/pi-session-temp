@@ -22,9 +22,9 @@ pi install npm:@k03mad/pi-session-temp
 Inside Pi, run `!echo "$PI_SESSION_TEMP"`. The variable is set in Pi and inherited by its child processes, not by the terminal that launched it.
 
 - Saved sessions use `~/.pi/temp/<session-file-name>/` without the `.jsonl` extension. Resuming the same file reuses that path.
-- Sessions without a file use the session ID instead. A new session gets a new path.
+- Sessions without a file use the session ID instead.
 - Pi sets the path without creating the temporary directory. Create it when needed.
-- `/temp` shows storage usage. Cleanup limits and estimates appear only when cleanup is enabled.
+- `/temp` shows storage usage.
 
 For example, run this in Pi:
 
@@ -58,12 +58,12 @@ To override the defaults, add this section to `~/.pi/agent/ext-config.json`:
 
 ![The /temp command showing storage usage and limits with cleanup enabled](https://raw.githubusercontent.com/k03mad/pi-session-temp/master/cleanup.svg)
 
-Cleanup is disabled by default. When enabled, it runs on session start and skips only the current session. Sessions open in other Pi instances can be removed. The extension creates no tracking files or directories.
+Cleanup is disabled by default. When enabled, it runs on session start and skips only the current session. Sessions open in other Pi instances can be removed.
 
 - `maxAge` measures time since the session file was last modified (`12h`, `21d`).
 - `maxSize` limits total storage (`500MB`, `16GB`). Cleanup removes the least recently modified sessions first.
 - Set either limit to `null` to disable it.
 
-Limits apply to saved sessions’ temp directories. **`includeSessions: true` also counts and permanently deletes their history.** When a limit is exceeded, this option also removes empty project folders from `sessions/`.
+Limits apply to saved sessions’ temp directories. **`includeSessions: true` also counts and permanently deletes their history.**
 
 **Use a dedicated `directory`.** When a limit is exceeded, cleanup also deletes loose files and folders without a matching session, regardless of name.

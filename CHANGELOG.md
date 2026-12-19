@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.5]
+
+### Changed
+
+- Shortened the README guidance on temporary files and cleanup and reduced both screenshot sizes.
+
 ## [0.4.4]
 
 ### Changed
