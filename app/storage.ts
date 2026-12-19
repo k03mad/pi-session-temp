@@ -108,7 +108,7 @@ const measure = async (dir: string, info: Stats, signal?: AbortSignal): Promise<
 };
 
 const validHeader = async (file: string, name: string): Promise<boolean> => {
-  const handle = await open(file, 'r');
+  await using handle = await open(file, 'r');
 
   try {
     const {buffer, bytesRead} = await handle.read(Buffer.alloc(8192));
@@ -134,8 +134,6 @@ const validHeader = async (file: string, name: string): Promise<boolean> => {
     if (!(err instanceof SyntaxError)) {
       throw err;
     }
-  } finally {
-    await handle.close();
   }
 
   return false;
@@ -181,7 +179,7 @@ const history = async (
   }
 };
 
-export const checkRoots = async ({directory, sessions}: Storage): Promise<void> => {
+const checkRoots = async ({directory, sessions}: Storage): Promise<void> => {
   for (const root of [directory, sessions]) {
     const info = await stat(root);
 
@@ -281,6 +279,7 @@ export const unchanged = async (
   session: Pick<Session, 'name' | 'temp' | 'history'>,
   signal: AbortSignal,
 ): Promise<boolean> => {
+  await checkRoots(storage);
   const {temp, history: file, name} = session;
   const dir = path.join(storage.directory, name);
   const info = await stat(dir);

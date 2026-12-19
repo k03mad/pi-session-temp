@@ -1,7 +1,6 @@
 import {rm, unlink} from 'node:fs/promises';
 
 import {
-  checkRoots,
   removeEmptyProjects,
   scan,
   scanOrphans,
@@ -76,8 +75,6 @@ const remove = async (
   totals: Totals,
   signal: AbortSignal,
 ): Promise<void> => {
-  await checkRoots(storage);
-
   if (!(await unchanged(storage, session, signal)) || signal.aborted) {
     return;
   }
@@ -97,12 +94,8 @@ const remove = async (
   }
 
   if (history && storage.includeSessions) {
-    if (temp) {
-      await checkRoots(storage);
-
-      if (!(await unchanged(storage, {name: session.name, history}, signal))) {
-        return;
-      }
+    if (temp && !(await unchanged(storage, {name: session.name, history}, signal))) {
+      return;
     }
 
     if (signal.aborted) {

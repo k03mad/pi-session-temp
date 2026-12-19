@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.3]
+
+### Changed
+
+- Centralized storage checks before deleting session files. Cleanup rules and configuration are unchanged.
+
 ## [0.4.2]
 
 ### Changed
