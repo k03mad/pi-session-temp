@@ -1,5 +1,6 @@
 import {rm, unlink} from 'node:fs/promises';
 
+import type {Limits} from './config.ts';
 import {
   removeEmptyProjects,
   scan,
@@ -20,58 +21,94 @@ const empty = (): Totals => ({bytes: 0, directories: 0, tempFiles: 0, files: 0})
 
 const modified = (session: Session): number => session.history?.modified ?? 0;
 
-const bytes = (session: Session, includeSessions: boolean): number =>
-  (session.temp?.size ?? 0) + (includeSessions ? (session.history?.size ?? 0) : 0);
+export interface Plan {
+  total: number;
+  eligible: number;
+  candidates: Set<Session>;
+  triggers: string[];
+}
 
 export interface Report {
   sessions: Session[];
-  candidates: Session[];
-  total: number;
-  eligible: number;
-  trigger: string;
+  temp: Plan;
+  history: Plan;
 }
+
+const plan = (
+  sessions: Session[],
+  scope: 'temp' | 'sessions',
+  limits: Limits | null,
+  current: string,
+  now: number,
+  paired?: Set<Session>,
+): Plan => {
+  const key = scope === 'sessions' ? 'history' : 'temp';
+  const candidates = new Set<Session>();
+  const triggers = new Set<string>();
+  let total = 0;
+  let eligible = 0;
+
+  for (const session of sessions) {
+    const item = session[key];
+
+    if (item) {
+      total += item.size;
+
+      // deleting history also frees its temp directory before the temp budget applies
+      if (paired?.has(session)) {
+        candidates.add(session);
+        eligible += item.size;
+      }
+    }
+  }
+
+  if (limits) {
+    const {age, size} = limits;
+
+    if (size !== null && total - eligible > size) {
+      triggers.add(`${scope}.maxSize`);
+    }
+
+    for (const session of sessions) {
+      const item = session[key];
+
+      if (!item || session.name === current || session.protected || candidates.has(session)) {
+        continue;
+      }
+
+      const expired = age !== null && now - modified(session) > age;
+
+      if (!expired && (size === null || total - eligible <= size)) {
+        break;
+      }
+
+      if (expired) {
+        triggers.add(`${scope}.maxAge`);
+      }
+
+      candidates.add(session);
+      eligible += item.size;
+    }
+  }
+
+  return {total, eligible, candidates, triggers: [...triggers]};
+};
 
 export const inspect = async (storage: Storage, signal?: AbortSignal): Promise<Report> => {
   const sessions = await scan(storage, signal);
-  const {age, size, includeSessions} = storage;
-  const total = sessions.reduce((sum, session) => sum + bytes(session, includeSessions), 0);
-  const candidates: Session[] = [];
-  const triggers = new Set<string>();
+  sessions.sort((a, b) => modified(a) - modified(b) || a.name.localeCompare(b.name));
+  const {cleanup, name} = storage;
   const now = Date.now();
-  let eligible = 0;
+  const history = plan(sessions, 'sessions', cleanup.sessions, name, now);
+  const temp = plan(sessions, 'temp', cleanup.temp, name, now, history.candidates);
 
-  for (const session of sessions.toSorted(
-    (a, b) => modified(a) - modified(b) || a.name.localeCompare(b.name),
-  )) {
-    if (session.name === storage.name || session.protected || (!session.temp && !includeSessions)) {
-      continue;
-    }
-
-    const expired = age !== null && now - modified(session) > age;
-    const overBudget = size !== null && total - eligible > size;
-
-    if (!expired && !overBudget) {
-      break;
-    }
-
-    if (expired) {
-      triggers.add('maxAge');
-    }
-
-    candidates.push(session);
-    eligible += bytes(session, includeSessions);
-  }
-
-  if (size !== null && total > size) {
-    triggers.add('maxSize');
-  }
-
-  return {sessions, candidates, total, eligible, trigger: [...triggers].join(',')};
+  return {sessions, temp, history};
 };
 
 const remove = async (
   storage: Storage,
   session: Session,
+  removeHistory: boolean,
   totals: Totals,
   signal: AbortSignal,
 ): Promise<void> => {
@@ -93,7 +130,7 @@ const remove = async (
     totals.bytes += temp.size;
   }
 
-  if (history && storage.includeSessions) {
+  if (history && removeHistory) {
     if (temp && !(await unchanged(storage, {name: session.name, history}, signal))) {
       return;
     }
@@ -113,11 +150,15 @@ export const cleanup = async (
   signal: AbortSignal,
   notify: (result: Totals, trigger: string) => void,
 ): Promise<void> => {
-  if (!storage.enabled || (storage.age === null && storage.size === null)) {
+  const {enabled, temp, sessions} = storage.cleanup;
+
+  if (!enabled || (!temp && !sessions)) {
     return;
   }
 
-  const {sessions, candidates, trigger} = await inspect(storage, signal);
+  const report = await inspect(storage, signal);
+  const {history} = report;
+  const trigger = [...report.temp.triggers, ...history.triggers].join(',');
 
   if (!trigger) {
     return;
@@ -126,17 +167,23 @@ export const cleanup = async (
   const totals = empty();
 
   try {
-    const orphans = await scanOrphans(storage, sessions, signal);
+    const candidates = new Set([...history.candidates, ...report.temp.candidates]);
 
-    for (const session of [...candidates, ...orphans]) {
+    if (report.temp.triggers.length > 0) {
+      for (const orphan of await scanOrphans(storage, report.sessions, signal)) {
+        candidates.add(orphan);
+      }
+    }
+
+    for (const session of candidates) {
       if (signal.aborted) {
         break;
       }
 
-      await remove(storage, session, totals, signal);
+      await remove(storage, session, history.candidates.has(session), totals, signal);
     }
 
-    if (storage.includeSessions && !signal.aborted) {
+    if (history.triggers.length > 0 && !signal.aborted) {
       await removeEmptyProjects(storage, signal);
     }
   } finally {

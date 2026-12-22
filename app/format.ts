@@ -2,7 +2,8 @@ import {stripVTControlCharacters} from 'node:util';
 
 import type {Theme, ThemeColor} from '@earendil-works/pi-coding-agent';
 
-import type {Report} from './cleanup.ts';
+import type {Plan, Report} from './cleanup.ts';
+import type {Limits} from './config.ts';
 import type {Storage} from './storage.ts';
 
 export const count = (value: number, singular: string, plural = `${singular}s`): string =>
@@ -40,11 +41,9 @@ export const formatReport = (
   theme?: Theme,
   width = 80,
 ): string => {
-  const {age, size, name, includeSessions, enabled} = storage;
-  const {sessions, total, candidates, eligible} = report;
+  const {cleanup, name} = storage;
+  const {sessions, temp, history} = report;
   const current = sessions.find(session => session.name === name);
-  const temp = sessions.reduce((sum, session) => sum + (session.temp?.size ?? 0), 0);
-  const history = sessions.reduce((sum, session) => sum + (session.history?.size ?? 0), 0);
   const dirs = sessions.filter(session => session.temp).length;
   const files = sessions.filter(session => session.history).length;
 
@@ -65,9 +64,9 @@ export const formatReport = (
     }
   };
 
-  row('Storage', value(temp + history));
-  row('Temp', value(temp), fg('muted', count(dirs, 'directory', 'directories')));
-  row('History', value(history), fg('muted', count(files, 'file')));
+  row('Storage', value(temp.total + history.total));
+  row('Temp', value(temp.total), fg('muted', count(dirs, 'directory', 'directories')));
+  row('History', value(history.total), fg('muted', count(files, 'file')));
 
   row(
     'Current',
@@ -77,36 +76,57 @@ export const formatReport = (
 
   lines.push('');
 
-  if (!enabled) {
+  if (!cleanup.enabled) {
     row('Cleanup', fg('muted', 'off'));
     return lines.join('\n');
   }
 
   row('Cleanup', fg('success', 'on'));
-  row('Scope', fg('muted', includeSessions ? 'temp + history' : 'temp only'));
-  row('Max age', fg('accent', duration(age)));
 
-  if (size === null) {
-    row('Max size', fg('muted', 'unlimited'));
-  } else {
-    const ratio = total / size;
-    const color = usageColor(ratio);
-    const usage = value(total) + fg('dim', ' / ') + fg('text', formatBytes(size));
+  const section = (label: 'Temp' | 'History', limits: Limits | null, plan: Plan): void => {
+    lines.push('');
 
-    row('Max size', usage, fg(color, `${Number((100 * ratio).toFixed(1))}%`));
-
-    const length = Math.min(36, width - indent);
-
-    if (theme && length >= 8) {
-      const filled = Math.min(length, Math.round(ratio * length));
-
-      lines.push(
-        ' '.repeat(indent) + fg(color, '━'.repeat(filled)) + fg('dim', '─'.repeat(length - filled)),
-      );
+    if (!limits) {
+      row(label, fg('muted', 'off'));
+      return;
     }
-  }
 
-  row('Eligible', value(eligible), fg('muted', count(candidates.length, 'session')));
+    const {size, age} = limits;
+    const {total, eligible, candidates} = plan;
+
+    if (size === null) {
+      row(label, value(total) + fg('dim', ' / ') + fg('muted', 'unlimited'));
+    } else {
+      const ratio = total / size;
+      const color = usageColor(ratio);
+      const usage = value(total) + fg('dim', ' / ') + fg('text', formatBytes(size));
+
+      row(label, usage, fg(color, `${Number((100 * ratio).toFixed(1))}%`));
+
+      const length = Math.min(36, width - indent);
+
+      if (theme && length >= 8) {
+        const filled = Math.min(length, Math.round(ratio * length));
+
+        lines.push(
+          ' '.repeat(indent) +
+            fg(color, '━'.repeat(filled)) +
+            fg('dim', '─'.repeat(length - filled)),
+        );
+      }
+    }
+
+    const items =
+      label === 'Temp'
+        ? count(candidates.size, 'directory', 'directories')
+        : count(candidates.size, 'file');
+
+    row('Max age', fg('accent', duration(age)));
+    row('Eligible', value(eligible), fg('muted', items));
+  };
+
+  section('Temp', cleanup.temp, temp);
+  section('History', cleanup.sessions, history);
 
   return lines.join('\n');
 };

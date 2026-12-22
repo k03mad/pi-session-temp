@@ -16,7 +16,13 @@ export default async (profile: string, cwd: string): Promise<string> => {
   let current = '';
   const bucket = `--${cwd.replace(/^[/\\]/u, '').replaceAll(/[/\\:]/gu, '-')}--`;
   const sessions = path.join(agent, 'sessions', bucket);
-  const cleanup = {enabled: true, includeSessions: true, maxSize: '512MB'};
+
+  const cleanup = {
+    enabled: true,
+    temp: {maxAge: '14d', maxSize: '320MB'},
+    sessions: {maxAge: '21d', maxSize: '8MB'},
+  };
+
   const settings = {'session-temp': {directory, cleanup}};
   await writeFile(path.join(agent, 'ext-config.json'), JSON.stringify(settings), {flag: 'wx'});
   await mkdir(sessions, {recursive: true});

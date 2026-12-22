@@ -11,10 +11,10 @@ const normalize = (text: string, lines: string[]): string => {
 export default [
   {rows: 16, marker: 'Session 2', steps: [['/new', '\r']], normalize},
   {
-    rows: 19,
-    marker: 'Eligible',
+    rows: 24,
+    marker: '0 files',
     name: 'cleanup',
-    steps: [['1.25 MB', '\r']],
+    steps: [['17.25 MB', '\r']],
     setup: async ({agent, cwd}: {agent: string; cwd: string}): Promise<string[]> => [
       '--session',
       await stats(agent, cwd),

@@ -43,9 +43,8 @@ To override the defaults, add this section to `~/.pi/agent/ext-config.json`:
     "prompt": true,
     "cleanup": {
       "enabled": false,
-      "includeSessions": false,
-      "maxAge": "21d",
-      "maxSize": "16GB"
+      "temp": {"maxAge": "7d", "maxSize": "50GB"},
+      "sessions": null
     }
   }
 }
@@ -58,12 +57,13 @@ To override the defaults, add this section to `~/.pi/agent/ext-config.json`:
 
 ![The /temp command showing storage usage and limits with cleanup enabled](https://raw.githubusercontent.com/k03mad/pi-session-temp/master/cleanup.svg)
 
-Cleanup is disabled by default. When enabled, it runs on session start and skips only the current session. Sessions open in other Pi instances can be removed.
+Set `cleanup.enabled` to `true` to run cleanup on session start. Only the current session is exempt. Sessions open in other Pi instances can be removed.
 
-- `maxAge` measures time since the session file was last modified (`12h`, `21d`).
-- `maxSize` limits total storage (`500MB`, `16GB`). Cleanup removes the least recently modified sessions first.
-- Set either limit to `null` to disable it.
+- `temp` limits saved sessions’ temporary directories. **Temp cleanup never deletes history.**
+- `sessions` is off by default. Set it to `{"maxAge": "30d", "maxSize": "50GB"}` to **permanently delete old history and its matching temp directories**. These are also the defaults for `sessions: {}`. This cleanup runs first, even if `temp` is `null`.
 
-Limits apply to saved sessions’ temp directories. **`includeSessions: true` also counts and permanently deletes their history.**
+Each section has its own `maxAge` (time since the session file was last modified) and `maxSize` (total size of that section). Cleanup removes expired items first, then the oldest remaining items until the section fits. Set a limit or a whole section to `null` to disable it.
 
-**Use a dedicated `directory`.** When a limit is exceeded, cleanup also deletes loose files and folders without a matching session, regardless of name.
+**Upgrading:** Remove `includeSessions` and move shared `maxAge` and `maxSize` into the appropriate sections. Cleanup stays off while any old keys remain.
+
+**Use a dedicated `directory`.** When a temp limit is exceeded, cleanup also deletes loose files and folders without a matching session, regardless of name.

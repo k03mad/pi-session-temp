@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0]
+
+### Changed
+
+- **Breaking:** Replace `includeSessions` and shared `maxAge` and `maxSize` with separate `cleanup.temp` and `cleanup.sessions` settings. Old settings trigger a warning and disable cleanup until updated.
+- Temp cleanup defaults to `7d` and `50GB` when enabled and never deletes history. History cleanup is opt-in (`sessions: {}` defaults to `30d` and `50GB`). It removes matching temp directories before applying temp limits.
+- `/temp` shows separate limits and cleanup estimates for temp and history. Notifications identify which limits triggered cleanup.
+
 ## [0.4.5]
 
 ### Changed
