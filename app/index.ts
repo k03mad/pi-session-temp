@@ -80,12 +80,7 @@ export default function sessionTemp(pi: ExtensionAPI): void {
     let settings = defaults;
 
     try {
-      settings = await readSettings(agent, () => {
-        ctx.ui.notify(
-          'session-temp: Cleanup disabled. Replace old limits in ext-config.json with cleanup.temp and cleanup.sessions.',
-          'warning',
-        );
-      });
+      settings = await readSettings(agent);
     } catch (err) {
       if (!isCode(err, 'ENOENT')) {
         ctx.ui.notify(

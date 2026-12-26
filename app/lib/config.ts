@@ -62,26 +62,18 @@ export interface Settings {
   };
 }
 
-const parse = (input: unknown, onLegacy?: () => void): Settings => {
+const parse = (input: unknown): Settings => {
   const {
     directory = defaultDirectory,
     prompt = true,
     cleanup = {},
   } = record(input, ['directory', 'prompt', 'cleanup']);
 
-  const options = record(cleanup);
-
-  const legacy = ['includeSessions', 'maxAge', 'maxSize'].some(key => Object.hasOwn(options, key));
-
-  if (legacy) {
-    onLegacy?.();
-  }
-
   const {
     enabled = false,
     temp = {},
     sessions = null,
-  } = record(legacy ? {} : options, ['enabled', 'temp', 'sessions']);
+  } = record(cleanup, ['enabled', 'temp', 'sessions']);
 
   if (
     typeof directory !== 'string' ||
@@ -114,8 +106,8 @@ const parse = (input: unknown, onLegacy?: () => void): Settings => {
 
 export const defaults = parse({});
 
-export const readSettings = async (agent: string, onLegacy?: () => void): Promise<Settings> => {
+export const readSettings = async (agent: string): Promise<Settings> => {
   const raw = await readFile(path.join(agent, 'ext-config.json'), 'utf8');
   const {'session-temp': settings = {}} = record(JSON.parse(raw));
-  return parse(settings, onLegacy);
+  return parse(settings);
 };

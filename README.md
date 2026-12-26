@@ -64,6 +64,4 @@ Set `cleanup.enabled` to `true` to run cleanup on session start. Only the curren
 
 Each section has its own `maxAge` (time since the session file was last modified) and `maxSize` (total size of that section). Cleanup removes expired items first, then the oldest remaining items until the section fits. Set a limit or a whole section to `null` to disable it.
 
-**Upgrading:** Remove `includeSessions` and move shared `maxAge` and `maxSize` into the appropriate sections. Cleanup stays off while any old keys remain.
-
 **Use a dedicated `directory`.** When a temp limit is exceeded, cleanup also deletes loose files and folders without a matching session, regardless of name.

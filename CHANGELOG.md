@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.2]
+
+### Changed
+
+- Unknown `cleanup` keys now invalidate the entire `session-temp` configuration. Pi warns and uses the defaults with cleanup off.
+
 ## [0.5.1]
 
 ### Changed

@@ -54,16 +54,10 @@ test('isolates session directories, appends the prompt once and restores the pre
   await emit('session_shutdown');
   assert.equal(process.env['PI_SESSION_TEMP'], 'previous');
 
-  await writeFile(
-    file,
-    JSON.stringify({
-      'session-temp': {directory: storage.directory, cleanup: {enabled: true, maxAge: '1d'}},
-    }),
-  );
-
+  await writeFile(file, JSON.stringify({'session-temp': {directory: storage.directory}}));
   ctx.sessionManager.getSessionFile = (): string => '/path/test.jsonl';
   await emit('session_start');
-  assert.match(notify.mock.calls.at(-1)?.arguments[0], /old limits/u);
+  assert.equal(notify.mock.callCount(), 1);
   assert.equal(process.env['PI_SESSION_TEMP'], path.join(storage.directory, 'test'));
   process.env['PI_SESSION_TEMP'] = 'external';
   await emit('session_shutdown');
