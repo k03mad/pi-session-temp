@@ -6,10 +6,10 @@ import {
   getAgentDir,
 } from '@earendil-works/pi-coding-agent';
 
-import {cleanup, inspect} from './app/cleanup.ts';
-import {defaults, readSettings} from './app/config.ts';
-import {count, formatBytes, formatReport} from './app/format.ts';
-import {isCode, sessionName, type Storage} from './app/storage.ts';
+import {cleanup, inspect} from './lib/cleanup.ts';
+import {defaults, readSettings} from './lib/config.ts';
+import {count, formatBytes, formatReport} from './lib/format.ts';
+import {isCode, sessionName, type Storage} from './lib/storage.ts';
 
 const PROMPT = `# Temp
 
