@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.1]
+
+### Changed
+
+- Ask Pi to use absolute paths in tool calls and chat, shortening the home directory to `~` in chat so paths work outside the current session.
+
 ## [0.5.0]
 
 ### Changed

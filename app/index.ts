@@ -15,7 +15,7 @@ const PROMPT = `# Temp
 
 Store temp files in $PI_SESSION_TEMP/tasks/<task>/ unless instructed otherwise.
 Use 1–3 snake_case words for <task>. Create the directory only when needed.
-Pass absolute paths to read, write and edit, not environment variables.`;
+Use absolute paths in tool calls and chat, not environment variables. Shorten home to ~ in chat.`;
 
 const runCleanup = async (
   storage: Storage,
