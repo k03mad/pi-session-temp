@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.3]
+
+### Changed
+
+- Updated development dependencies.
+
 ## [0.5.2]
 
 ### Changed
