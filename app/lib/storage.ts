@@ -68,7 +68,7 @@ const measure = async (dir: string, info: Stats, signal?: AbortSignal): Promise<
   const result = item(dir, info);
   const pending = [dir];
 
-  while (pending.length > 0) {
+  for (;;) {
     const parent = pending.pop();
 
     if (!parent) {
